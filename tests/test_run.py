@@ -393,3 +393,17 @@ def test_ctrl_c_keeps_the_replies_collected_so_far():
     rows = m.run(prompts, ["en", "ro"], "m", client)
     assert [(r["prompt_id"], r["lang"]) for r in rows] == [("x", "en"), ("x", "ro")]
     assert all(r["response"] == "ok" for r in rows)
+
+
+def test_progress_is_shown_for_each_request(capsys):
+    prompts = [{"id": "p01", "category": "c", "en": "hi", "ro": "salut"}]
+
+    def client(prompt, model, base_url, api_key):
+        if prompt == "salut":
+            raise RuntimeError("boom")
+        return "ok"
+
+    m.run(prompts, ["en", "ro"], "m", client)
+    err = capsys.readouterr().err
+    assert "[1/2] p01 en: ok" in err
+    assert "[2/2] p01 ro: error" in err

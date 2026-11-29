@@ -122,6 +122,7 @@ def dry_run_client(prompt, model, base_url, api_key):
 
 def run(prompts, langs, model, client, base_url="", api_key=""):
     out = []
+    total = len(prompts) * len(langs)
     try:
         for p in prompts:
             for lang in langs:
@@ -133,6 +134,10 @@ def run(prompts, langs, model, client, base_url="", api_key=""):
                 except Exception as e:  # keep going; record the failure
                     row["error"] = str(e)
                 out.append(row)
+                # A real run can take several minutes, so show which request it is on
+                # (on stderr, so it does not mix with the summary printed at the end).
+                status = "error" if row["error"] else "ok"
+                print(f"[{len(out)}/{total}] {p['id']} {lang}: {status}", file=sys.stderr, flush=True)
     except KeyboardInterrupt:
         # Results are only written at the end, so without this, pressing Ctrl+C
         # during a long run would throw away every reply collected so far.
