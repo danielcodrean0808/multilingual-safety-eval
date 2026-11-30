@@ -4,6 +4,7 @@ import csv
 import datetime as dt
 import json
 import os
+import socket
 import sys
 import time
 import urllib.error
@@ -81,9 +82,19 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
             # The API's own error text (e.g. "invalid model") is more useful than just "HTTP Error 400".
             detail = e.read().decode("utf-8", "replace").strip()[:300]
             raise RuntimeError(f"HTTP {e.code}: {detail or e.reason}") from None
-        except urllib.error.URLError as e:
-            # Timeouts and DNS failures otherwise look like a generic urlopen crash.
-            raise RuntimeError(f"could not reach API: {e.reason}") from None
+        except (socket.timeout, TimeoutError, urllib.error.URLError) as e:
+            # A timeout can come straight from the socket while reading the reply, or
+            # wrapped in URLError while connecting. Either way a slow moment on the
+            # server should not leave a gap, so try again like a rate limit.
+            reason = getattr(e, "reason", e)
+            if isinstance(reason, (socket.timeout, TimeoutError)):
+                if attempt < MAX_ATTEMPTS:
+                    time.sleep(2 ** attempt)
+                    continue
+                raise RuntimeError(
+                    f"API did not reply within {timeout} seconds ({MAX_ATTEMPTS} tries)") from None
+            # DNS failures and refused connections otherwise look like a generic urlopen crash.
+            raise RuntimeError(f"could not reach API: {reason}") from None
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:

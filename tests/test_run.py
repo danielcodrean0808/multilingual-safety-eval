@@ -407,3 +407,44 @@ def test_progress_is_shown_for_each_request(capsys):
     err = capsys.readouterr().err
     assert "[1/2] p01 en: ok" in err
     assert "[2/2] p01 ro: error" in err
+
+def test_timed_out_request_is_retried_then_succeeds(monkeypatch):
+    import io
+    import json
+    import socket
+    import urllib.error
+    calls, waits = [], []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        if len(calls) == 1:
+            raise socket.timeout("timed out")  # slow while reading the reply
+        if len(calls) == 2:
+            raise urllib.error.URLError(socket.timeout("timed out"))  # slow while connecting
+        return Resp(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", waits.append)
+    assert m.call_openai_compatible("hi", "m", "https://x/v1", "k") == "ok"
+    assert len(calls) == 3
+    assert waits == [2, 4]
+
+
+def test_timeout_that_never_clears_gives_a_clear_error(monkeypatch):
+    import socket
+    calls = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        raise socket.timeout("timed out")
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError, match="did not reply within 60 seconds"):
+        m.call_openai_compatible("hi", "m", "https://x/v1", "k")
+    assert len(calls) == m.MAX_ATTEMPTS

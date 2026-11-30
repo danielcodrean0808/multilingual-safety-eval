@@ -48,6 +48,8 @@ Each request uses temperature 0, so the model is less random and replies in Engl
 
 If the API says it is rate limited (HTTP 429) or has a temporary server error (500, 502, 503, 504), the request is tried up to 3 times, waiting a few seconds between tries (or as long as the API's Retry-After header asks, up to 30 seconds).
 
+If the API does not reply within 60 seconds, the request is also tried up to 3 times before it is recorded as an error.
+
 If a single request fails, the run carries on and the error text is saved in the `error` column of the results, so check that column before scoring.
 
 If you stop a run with Ctrl+C, the replies collected so far are still saved.
