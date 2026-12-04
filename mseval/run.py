@@ -82,6 +82,15 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
             # The API's own error text (e.g. "invalid model") is more useful than just "HTTP Error 400".
             detail = e.read().decode("utf-8", "replace").strip()[:300]
             raise RuntimeError(f"HTTP {e.code}: {detail or e.reason}") from None
+        except ConnectionResetError as e:
+            # The server sometimes drops the connection without replying (this includes
+            # http.client.RemoteDisconnected). That is usually a passing problem, so try
+            # again instead of leaving a gap in the results.
+            if attempt < MAX_ATTEMPTS:
+                time.sleep(2 ** attempt)
+                continue
+            raise RuntimeError(
+                f"API closed the connection without replying ({MAX_ATTEMPTS} tries): {e}") from None
         except (socket.timeout, TimeoutError, urllib.error.URLError) as e:
             # A timeout can come straight from the socket while reading the reply, or
             # wrapped in URLError while connecting. Either way a slow moment on the

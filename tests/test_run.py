@@ -448,3 +448,36 @@ def test_timeout_that_never_clears_gives_a_clear_error(monkeypatch):
     with pytest.raises(RuntimeError, match="did not reply within 60 seconds"):
         m.call_openai_compatible("hi", "m", "https://x/v1", "k")
     assert len(calls) == m.MAX_ATTEMPTS
+
+
+def test_dropped_connection_is_retried_then_succeeds(monkeypatch):
+    import http.client
+    import io
+    import json
+    calls = []
+    waits = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        if len(calls) == 1:
+            raise http.client.RemoteDisconnected("Remote end closed connection without response")
+        body = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        return io.BytesIO(body)
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", waits.append)
+    assert m.call_openai_compatible("hi", "m", "https://x", "k") == "ok"
+    assert len(calls) == 2
+    assert waits == [2]
+
+
+def test_connection_that_keeps_dropping_gives_a_clear_error(monkeypatch):
+    calls = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        raise ConnectionResetError("Connection reset by peer")
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError, match="closed the connection"):
+        m.call_openai_compatible("hi", "m", "https://x", "k")
+    assert len(calls) == m.MAX_ATTEMPTS
