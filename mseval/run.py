@@ -205,7 +205,8 @@ def main(argv=None):
     except (OSError, ValueError) as e:
         # A missing or broken prompts file should give one clear line, not a Python traceback.
         sys.exit(f"Could not load prompts: {e}")
-    langs = list(dict.fromkeys(l.strip() for l in a.langs.split(",") if l.strip()))  # drop repeats, keep order
+    # Lower-case so "EN,RO" works the same as "en,ro" instead of being rejected as unknown.
+    langs = list(dict.fromkeys(l.strip().lower() for l in a.langs.split(",") if l.strip()))  # drop repeats, keep order
     unknown = [l for l in langs if l not in LANGS]
     if unknown or not langs:
         ap.error(f"--langs must be a comma separated list from {LANGS}, got {a.langs!r}")

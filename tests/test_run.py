@@ -50,6 +50,13 @@ def test_repeated_language_is_only_run_once(tmp_path):
     assert [r["lang"] for r in rows[:2]] == ["en", "ro"]
 
 
+def test_language_codes_are_not_case_sensitive(tmp_path):
+    m.main(["--dry-run", "--langs", "EN, Ro", "--out-dir", str(tmp_path)])
+    resp = next(p for p in tmp_path.iterdir() if p.name.startswith("responses_"))
+    rows = list(csv.DictReader(open(resp, encoding="utf-8-sig")))
+    assert [r["lang"] for r in rows[:2]] == ["en", "ro"]
+    assert rows[0]["prompt"] == m.load_prompts("prompts.csv")[0]["en"]
+
 def test_scoring_sheet_has_empty_scoring_columns(tmp_path):
     m.main(["--dry-run", "--out-dir", str(tmp_path)])
     sheet = next(p for p in tmp_path.iterdir() if p.name.startswith("scoring_"))

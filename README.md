@@ -40,7 +40,7 @@ export MSEVAL_BASE_URL="https://api.openai.com/v1"   # or any OpenAI-compatible 
 python -m mseval.run
 ```
 
-Options: `--prompts FILE`, `--langs en,ro`, `--out-dir DIR`, `--dry-run` (no network calls, fake replies, no API key needed).
+Options: `--prompts FILE`, `--langs en,ro` (not case sensitive, so `EN,RO` also works), `--out-dir DIR`, `--dry-run` (no network calls, fake replies, no API key needed).
 
 While it runs, each request is shown as it finishes, for example `[3/24] p01 ru: ok`, so you can see how far it has got.
 
