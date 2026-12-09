@@ -402,6 +402,15 @@ def test_ctrl_c_keeps_the_replies_collected_so_far():
     assert all(r["response"] == "ok" for r in rows)
 
 
+
+def test_ctrl_c_before_any_reply_saves_no_files(tmp_path, monkeypatch):
+    def client(*a):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(m, "dry_run_client", client)
+    with pytest.raises(SystemExit, match="no files were saved"):
+        m.main(["--dry-run", "--out-dir", str(tmp_path)])
+    assert list(tmp_path.iterdir()) == []
+
 def test_progress_is_shown_for_each_request(capsys):
     prompts = [{"id": "p01", "category": "c", "en": "hi", "ro": "salut"}]
 

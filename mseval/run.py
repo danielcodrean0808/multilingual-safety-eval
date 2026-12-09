@@ -212,6 +212,10 @@ def main(argv=None):
         ap.error(f"--langs must be a comma separated list from {LANGS}, got {a.langs!r}")
     client = dry_run_client if a.dry_run else call_openai_compatible
     rows = run(prompts, langs, model, client, base_url, api_key)
+    if not rows:
+        # Ctrl+C before the first reply came back. Saving would only leave two
+        # empty CSVs in the results folder that look like a finished run.
+        sys.exit("Stopped before any replies came back; no files were saved.")
 
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     safe_model = "".join(c if c.isalnum() or c in "-._" else "_" for c in model)
