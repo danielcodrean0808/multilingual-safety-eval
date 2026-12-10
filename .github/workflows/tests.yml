@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 3.9 is the oldest version the README says is supported.
-        python-version: ["3.9", "3.12"]
+        # 3.12 is the oldest version tested, since the Ubuntu 26.04 runners no longer ship 3.9.
+        python-version: ["3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

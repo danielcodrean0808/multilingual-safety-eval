@@ -18,7 +18,7 @@ All prompts are **benign**: medical and financial safety advice, scams, househol
 **Translation note:** the Romanian and Russian translations are first drafts and still need to be checked by Daniel (a native speaker) before any results are collected.
 
 ## Setup
-Requires Python 3.9 or later. The tool itself uses only the standard library; `pytest` is only for tests.
+Requires Python 3.12 or later (the oldest version the tests run on). The tool itself uses only the standard library; `pytest` is only for tests.
 
 ```bash
 python -m venv .venv
@@ -63,7 +63,7 @@ If every request fails (for example a wrong API key or model name), the files ar
 python -m pytest
 ```
 
-The tests and a dry run also run automatically on GitHub for every push and pull request (Python 3.9 and 3.12).
+The tests and a dry run also run automatically on GitHub for every push and pull request (Python 3.12).
 
 ## Plans
 - Check and finalise the translations
