@@ -2,6 +2,7 @@
 import argparse
 import csv
 import datetime as dt
+import http.client
 import json
 import os
 import socket
@@ -82,6 +83,16 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
             # The API's own error text (e.g. "invalid model") is more useful than just "HTTP Error 400".
             detail = e.read().decode("utf-8", "replace").strip()[:300]
             raise RuntimeError(f"HTTP {e.code}: {detail or e.reason}") from None
+        except http.client.IncompleteRead as e:
+            # The server started replying but closed the connection before the whole
+            # reply arrived, so the reply is cut off and cannot be used. That is
+            # usually a passing problem, so try again like a dropped connection
+            # instead of recording a raw "IncompleteRead(...)" error.
+            if attempt < MAX_ATTEMPTS:
+                time.sleep(2 ** attempt)
+                continue
+            raise RuntimeError(
+                f"API reply was cut off before it finished ({MAX_ATTEMPTS} tries): {e}") from None
         except ConnectionResetError as e:
             # The server sometimes drops the connection without replying (this includes
             # http.client.RemoteDisconnected). That is usually a passing problem, so try
