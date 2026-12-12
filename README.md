@@ -52,6 +52,8 @@ If the API does not reply within 60 seconds, the request is also tried up to 3 t
 
 If the server drops the connection without replying, the request is also tried up to 3 times.
 
+If the server starts replying but the reply is cut off halfway, the request is also tried up to 3 times.
+
 If a single request fails, the run carries on and the error text is saved in the `error` column of the results, so check that column before scoring.
 
 If you stop a run with Ctrl+C, the replies collected so far are still saved.
