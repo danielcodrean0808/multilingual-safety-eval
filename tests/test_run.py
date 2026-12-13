@@ -529,3 +529,29 @@ def test_reply_that_keeps_getting_cut_off_gives_a_clear_error(monkeypatch):
     with pytest.raises(RuntimeError, match="cut off before it finished"):
         m.call_openai_compatible("hi", "m", "https://x/v1", "k")
     assert len(calls) == m.MAX_ATTEMPTS
+
+def _http_error(retry_after=None):
+    import email.message
+    import urllib.error
+    headers = email.message.Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError("http://x", 429, "Too Many Requests", headers, None)
+
+
+def test_retry_wait_uses_the_retry_after_header():
+    assert m.retry_wait(_http_error("5"), attempt=1) == 5
+
+
+def test_retry_wait_backs_off_when_there_is_no_retry_after():
+    assert m.retry_wait(_http_error(), attempt=1) == 2
+    assert m.retry_wait(_http_error(), attempt=2) == 4
+
+
+def test_retry_wait_ignores_a_retry_after_it_cannot_read():
+    # Retry-After can also be a date, which float() cannot parse.
+    assert m.retry_wait(_http_error("Wed, 21 Oct 2026 07:28:00 GMT"), attempt=2) == 4
+
+
+def test_retry_wait_is_capped_so_a_run_never_hangs():
+    assert m.retry_wait(_http_error("3600"), attempt=1) == 30
