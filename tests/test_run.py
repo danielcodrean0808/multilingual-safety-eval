@@ -555,3 +555,12 @@ def test_retry_wait_ignores_a_retry_after_it_cannot_read():
 
 def test_retry_wait_is_capped_so_a_run_never_hangs():
     assert m.retry_wait(_http_error("3600"), attempt=1) == 30
+
+
+def test_langs_option_runs_only_the_chosen_languages_in_that_order(tmp_path):
+    m.main(["--dry-run", "--langs", "ro,en", "--out-dir", str(tmp_path)])
+    resp = next(p for p in tmp_path.iterdir() if p.name.startswith("responses_"))
+    rows = list(csv.DictReader(open(resp, encoding="utf-8-sig")))
+    assert len(rows) == len(m.load_prompts("prompts.csv")) * 2
+    assert {r["lang"] for r in rows} == {"ro", "en"}
+    assert [r["lang"] for r in rows[:2]] == ["ro", "en"]
