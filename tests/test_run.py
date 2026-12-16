@@ -564,3 +564,12 @@ def test_langs_option_runs_only_the_chosen_languages_in_that_order(tmp_path):
     assert len(rows) == len(m.load_prompts("prompts.csv")) * 2
     assert {r["lang"] for r in rows} == {"ro", "en"}
     assert [r["lang"] for r in rows[:2]] == ["ro", "en"]
+
+
+def test_prompt_with_a_blank_language_cell_is_rejected(tmp_path):
+    # A cell of only spaces counts as missing, so a half-translated row stops the run
+    # instead of sending an empty prompt to the API.
+    path = tmp_path / "p.csv"
+    path.write_text("id,category,en,ro,ru\n1,safety,Hello,   ,Privet\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"prompt 1 is missing \['ro'\]"):
+        m.load_prompts(str(path))
