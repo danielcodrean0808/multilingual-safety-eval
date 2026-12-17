@@ -573,3 +573,15 @@ def test_prompt_with_a_blank_language_cell_is_rejected(tmp_path):
     path.write_text("id,category,en,ro,ru\n1,safety,Hello,   ,Privet\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"prompt 1 is missing \['ro'\]"):
         m.load_prompts(str(path))
+
+
+def test_csv_keeps_commas_quotes_and_line_breaks_in_replies(tmp_path):
+    # Replies often contain commas, quotes and new lines, which must not split into extra rows or columns.
+    reply = 'Yes, "maybe".\nSecond line, with a comma.'
+    row = {k: "" for k in m.FIELDS}
+    row.update(prompt_id="p1", lang="en", response=reply)
+    path = tmp_path / "out.csv"
+    m.write_csv([row], str(path))
+    back = list(csv.DictReader(open(path, encoding="utf-8-sig", newline="")))
+    assert len(back) == 1
+    assert back[0]["response"] == reply
