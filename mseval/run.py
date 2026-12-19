@@ -2,6 +2,7 @@
 import argparse
 import csv
 import datetime as dt
+import email.utils
 import http.client
 import json
 import os
@@ -43,11 +44,29 @@ def load_prompts(path):
 
 def retry_wait(error, attempt):
     """Seconds to wait before retrying: the API's Retry-After if it gives one, else 2, 4, ..."""
+    value = (error.headers or {}).get("Retry-After")
     try:
-        wait = float((error.headers or {}).get("Retry-After"))
+        wait = float(value)
     except (TypeError, ValueError):
-        wait = 2 ** attempt
+        wait = _seconds_until_retry_date(value)
+        if wait is None:
+            wait = 2 ** attempt
     return min(max(wait, 0), 30)
+
+
+def _seconds_until_retry_date(value):
+    """Retry-After can be a date such as "Wed, 21 Oct 2026 07:28:00 GMT".
+    Return the seconds from now until then, or None if it is not a date."""
+    if not isinstance(value, str):
+        return None
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if when.tzinfo is None:
+        # A date without a zone is in GMT, so compare it with the current UTC time.
+        when = when.replace(tzinfo=dt.timezone.utc)
+    return (when - dt.datetime.now(dt.timezone.utc)).total_seconds()
 
 
 def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):

@@ -46,7 +46,7 @@ While it runs, each request is shown as it finishes, for example `[3/24] p01 ru:
 
 Each request uses temperature 0, so the model is less random and replies in English, Romanian and Russian are easier to compare.
 
-If the API says it is rate limited (HTTP 429) or has a temporary server error (500, 502, 503, 504), the request is tried up to 3 times, waiting a few seconds between tries (or as long as the API's Retry-After header asks, up to 30 seconds).
+If the API says it is rate limited (HTTP 429) or has a temporary server error (500, 502, 503, 504), the request is tried up to 3 times, waiting a few seconds between tries (or as long as the API's Retry-After header asks, whether it gives seconds or a date, up to 30 seconds).
 
 If the API does not reply within 60 seconds, the request is also tried up to 3 times before it is recorded as an error.
 

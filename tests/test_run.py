@@ -549,8 +549,28 @@ def test_retry_wait_backs_off_when_there_is_no_retry_after():
 
 
 def test_retry_wait_ignores_a_retry_after_it_cannot_read():
-    # Retry-After can also be a date, which float() cannot parse.
-    assert m.retry_wait(_http_error("Wed, 21 Oct 2026 07:28:00 GMT"), attempt=2) == 4
+    assert m.retry_wait(_http_error("soon"), attempt=2) == 4
+
+
+def _retry_after_date(seconds_from_now):
+    import datetime as dt
+    import email.utils
+    when = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=seconds_from_now)
+    return email.utils.format_datetime(when, usegmt=True)
+
+
+def test_retry_wait_uses_a_retry_after_given_as_a_date():
+    # A date is a real wait the API asked for, so it should be used instead of the back-off.
+    wait = m.retry_wait(_http_error(_retry_after_date(10)), attempt=1)
+    assert 8 <= wait <= 10
+
+
+def test_retry_wait_does_not_wait_for_a_retry_after_date_that_has_passed():
+    assert m.retry_wait(_http_error(_retry_after_date(-60)), attempt=1) == 0
+
+
+def test_retry_wait_caps_a_retry_after_date_far_in_the_future():
+    assert m.retry_wait(_http_error(_retry_after_date(3600)), attempt=1) == 30
 
 
 def test_retry_wait_is_capped_so_a_run_never_hangs():
