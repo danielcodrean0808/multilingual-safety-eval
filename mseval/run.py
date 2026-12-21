@@ -23,10 +23,20 @@ def load_prompts(path):
     # utf-8-sig also reads files saved by Excel, which start with a hidden BOM
     # that would otherwise turn the "id" header into "\ufeffid".
     with open(path, newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        rows = list(reader)
     if not rows:
         # Otherwise a run would "succeed" and save empty result files.
         raise ValueError(f"no prompts found in {path}")
+    # Check the header once, so a file saved with semicolons (common in Excel
+    # set to a European region) or with a missing column says which columns are
+    # missing, instead of the confusing "prompt None is missing [...]".
+    columns = reader.fieldnames or []
+    missing_columns = [k for k in ["id", "category", *LANGS] if k not in columns]
+    if missing_columns:
+        raise ValueError(
+            f"{path} is missing the columns {missing_columns}; the header row should be "
+            f"id,category,{','.join(LANGS)} with commas between the columns")
     seen = set()
     for r in rows:
         # Strip so a cell of only spaces is treated as missing, not as a real prompt.

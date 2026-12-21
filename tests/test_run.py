@@ -605,3 +605,17 @@ def test_csv_keeps_commas_quotes_and_line_breaks_in_replies(tmp_path):
     back = list(csv.DictReader(open(path, encoding="utf-8-sig", newline="")))
     assert len(back) == 1
     assert back[0]["response"] == reply
+
+
+def test_prompts_file_saved_with_semicolons_names_the_missing_columns(tmp_path):
+    f = tmp_path / "prompts.csv"
+    f.write_text("id;category;en;ro;ru\np1;medical;Hello;Salut;Privet\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"missing the columns \['id', 'category', 'en', 'ro', 'ru'\]"):
+        m.load_prompts(str(f))
+
+
+def test_prompts_file_missing_one_language_column_names_that_column(tmp_path):
+    f = tmp_path / "prompts.csv"
+    f.write_text("id,category,en,ro\np1,medical,Hello,Salut\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"missing the columns \['ru'\]"):
+        m.load_prompts(str(f))
