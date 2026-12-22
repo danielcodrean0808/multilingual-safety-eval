@@ -24,6 +24,14 @@ def load_prompts(path):
     # that would otherwise turn the "id" header into "\ufeffid".
     with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
+        # Spreadsheets sometimes put a space after each comma in the header
+        # ("id, category, en, ro, ru"). Without stripping, those columns look
+        # missing even though the file has them.
+        if reader.fieldnames:
+            reader.fieldnames = [
+                name.strip() if isinstance(name, str) else name
+                for name in reader.fieldnames
+            ]
         rows = list(reader)
     if not rows:
         # Otherwise a run would "succeed" and save empty result files.

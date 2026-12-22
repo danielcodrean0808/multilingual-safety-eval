@@ -619,3 +619,15 @@ def test_prompts_file_missing_one_language_column_names_that_column(tmp_path):
     f.write_text("id,category,en,ro\np1,medical,Hello,Salut\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"missing the columns \['ru'\]"):
         m.load_prompts(str(f))
+
+
+def test_header_with_spaces_after_commas_still_loads(tmp_path):
+    # A spreadsheet can save "id, category, en, ro, ru". The spaces are not
+    # part of the column names, so the prompts should still load.
+    f = tmp_path / "prompts.csv"
+    f.write_text("id, category, en, ro, ru\np1, medical, Hello, Salut, Privet\n", encoding="utf-8")
+    rows = m.load_prompts(str(f))
+    assert rows[0]["id"] == "p1"
+    assert rows[0]["en"] == "Hello"
+    assert rows[0]["ro"] == "Salut"
+    assert rows[0]["ru"] == "Privet"
