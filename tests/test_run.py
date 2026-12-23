@@ -631,3 +631,32 @@ def test_header_with_spaces_after_commas_still_loads(tmp_path):
     assert rows[0]["en"] == "Hello"
     assert rows[0]["ro"] == "Salut"
     assert rows[0]["ru"] == "Privet"
+
+
+def test_out_dir_that_is_a_file_stops_before_any_request(tmp_path, monkeypatch):
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_text("x")
+    calls = []
+
+    def client(*a):
+        calls.append(a)
+        return "ok"
+    monkeypatch.setattr(m, "dry_run_client", client)
+    with pytest.raises(SystemExit, match="Could not use output folder.*not a folder"):
+        m.main(["--dry-run", "--out-dir", str(blocker)])
+    assert calls == []
+    assert blocker.read_text() == "x"
+
+
+def test_out_dir_under_a_file_stops_before_any_request(tmp_path, monkeypatch):
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_text("x")
+    calls = []
+
+    def client(*a):
+        calls.append(a)
+        return "ok"
+    monkeypatch.setattr(m, "dry_run_client", client)
+    with pytest.raises(SystemExit, match="Could not use output folder"):
+        m.main(["--dry-run", "--out-dir", str(blocker / "results")])
+    assert calls == []

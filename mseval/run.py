@@ -214,6 +214,27 @@ def run(prompts, langs, model, client, base_url="", api_key=""):
     return out
 
 
+def check_out_dir(path):
+    """Stop before any request if results cannot be saved in path.
+
+    Without this check, a run can finish every API call and then crash with a
+    traceback while saving, losing all the replies. That happens when --out-dir
+    is an existing file, sits under a file, or is in a folder that cannot be written.
+    """
+    if os.path.exists(path) and not os.path.isdir(path):
+        raise ValueError(f"{path} exists but is not a folder")
+    probe = path if os.path.isdir(path) else (os.path.dirname(os.path.abspath(path)) or ".")
+    while not os.path.exists(probe):
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            break
+        probe = parent
+    if os.path.exists(probe) and not os.path.isdir(probe):
+        raise ValueError(f"{path} cannot be created because {probe} is not a folder")
+    if os.path.isdir(probe) and not os.access(probe, os.W_OK):
+        raise ValueError(f"cannot write to {path}")
+
+
 def write_csv(rows, path, fields=FIELDS):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     # utf-8-sig adds a BOM so Excel opens the file as UTF-8. Without it Excel
@@ -258,6 +279,11 @@ def main(argv=None):
     unknown = [l for l in langs if l not in LANGS]
     if unknown or not langs:
         ap.error(f"--langs must be a comma separated list from {LANGS}, got {a.langs!r}")
+    try:
+        check_out_dir(a.out_dir)
+    except ValueError as e:
+        # Check before any request, so a bad --out-dir does not waste the run.
+        sys.exit(f"Could not use output folder: {e}")
     client = dry_run_client if a.dry_run else call_openai_compatible
     rows = run(prompts, langs, model, client, base_url, api_key)
     if not rows:
