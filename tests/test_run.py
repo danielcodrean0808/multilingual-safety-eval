@@ -660,3 +660,16 @@ def test_out_dir_under_a_file_stops_before_any_request(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="Could not use output folder"):
         m.main(["--dry-run", "--out-dir", str(blocker / "results")])
     assert calls == []
+
+
+def test_header_in_capital_letters_still_loads(tmp_path):
+    # Column names are not case sensitive, so "ID, Category, EN, RO, RU"
+    # should load the same prompts as "id,category,en,ro,ru".
+    f = tmp_path / "prompts.csv"
+    f.write_text("ID, Category, EN, RO, RU\np1, medical, Hello, Salut, Privet\n", encoding="utf-8")
+    rows = m.load_prompts(str(f))
+    assert rows[0]["id"] == "p1"
+    assert rows[0]["category"] == "medical"
+    assert rows[0]["en"] == "Hello"
+    assert rows[0]["ro"] == "Salut"
+    assert rows[0]["ru"] == "Privet"

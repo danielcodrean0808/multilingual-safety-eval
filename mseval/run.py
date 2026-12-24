@@ -28,8 +28,10 @@ def load_prompts(path):
         # ("id, category, en, ro, ru"). Without stripping, those columns look
         # missing even though the file has them.
         if reader.fieldnames:
+            # Lower-case too, so a header typed as "ID, Category, EN, RO, RU"
+            # still matches the expected column names.
             reader.fieldnames = [
-                name.strip() if isinstance(name, str) else name
+                name.strip().lower() if isinstance(name, str) else name
                 for name in reader.fieldnames
             ]
         rows = list(reader)
