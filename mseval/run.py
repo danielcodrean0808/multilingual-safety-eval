@@ -47,6 +47,17 @@ def load_prompts(path):
         raise ValueError(
             f"{path} is missing the columns {missing_columns}; the header row should be "
             f"id,category,{','.join(LANGS)} with commas between the columns")
+    # csv.DictReader keeps only the last column when a name is repeated, so a
+    # header like "id,category,en,en,ro,ru" would silently use the second "en"
+    # and drop the first English prompt.
+    duplicated = []
+    for k in ["id", "category", *LANGS]:
+        if columns.count(k) > 1 and k not in duplicated:
+            duplicated.append(k)
+    if duplicated:
+        raise ValueError(
+            f"{path} has the columns {duplicated} more than once; keep one of each, "
+            f"because a repeated column hides the earlier one")
     seen = set()
     for r in rows:
         # Strip so a cell of only spaces is treated as missing, not as a real prompt.

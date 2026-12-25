@@ -673,3 +673,20 @@ def test_header_in_capital_letters_still_loads(tmp_path):
     assert rows[0]["en"] == "Hello"
     assert rows[0]["ro"] == "Salut"
     assert rows[0]["ru"] == "Privet"
+
+
+def test_repeated_header_column_is_rejected(tmp_path):
+    # csv.DictReader keeps the last "en" column, so without this check the
+    # first English prompt would be dropped and the second one used instead.
+    f = tmp_path / "prompts.csv"
+    f.write_text("id,category,en,en,ro,ru\np1,medical,Hello,Other,Salut,Privet\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"has the columns \['en'\] more than once"):
+        m.load_prompts(str(f))
+
+
+def test_repeated_header_column_that_differs_only_by_case_is_rejected(tmp_path):
+    # "EN" and "en" are the same column once headers are lower-cased.
+    f = tmp_path / "prompts.csv"
+    f.write_text("id,category,EN,en,ro,ru\np1,medical,Hello,Other,Salut,Privet\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"has the columns \['en'\] more than once"):
+        m.load_prompts(str(f))
