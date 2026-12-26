@@ -22,19 +22,26 @@ MAX_ATTEMPTS = 3
 def load_prompts(path):
     # utf-8-sig also reads files saved by Excel, which start with a hidden BOM
     # that would otherwise turn the "id" header into "\ufeffid".
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        # Spreadsheets sometimes put a space after each comma in the header
-        # ("id, category, en, ro, ru"). Without stripping, those columns look
-        # missing even though the file has them.
-        if reader.fieldnames:
-            # Lower-case too, so a header typed as "ID, Category, EN, RO, RU"
-            # still matches the expected column names.
-            reader.fieldnames = [
-                name.strip().lower() if isinstance(name, str) else name
-                for name in reader.fieldnames
-            ]
-        rows = list(reader)
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            # Spreadsheets sometimes put a space after each comma in the header
+            # ("id, category, en, ro, ru"). Without stripping, those columns look
+            # missing even though the file has them.
+            if reader.fieldnames:
+                # Lower-case too, so a header typed as "ID, Category, EN, RO, RU"
+                # still matches the expected column names.
+                reader.fieldnames = [
+                    name.strip().lower() if isinstance(name, str) else name
+                    for name in reader.fieldnames
+                ]
+            rows = list(reader)
+    except UnicodeDecodeError:
+        # Excel can save CSV as ANSI or as UTF-16 "Unicode Text". Those files
+        # are not UTF-8, and the codec error does not say how to fix the file.
+        raise ValueError(
+            f"{path} is not UTF-8 text; save it as CSV UTF-8 "
+            f"(in Excel, use Save As and choose CSV UTF-8)") from None
     if not rows:
         # Otherwise a run would "succeed" and save empty result files.
         raise ValueError(f"no prompts found in {path}")

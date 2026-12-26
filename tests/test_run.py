@@ -690,3 +690,22 @@ def test_repeated_header_column_that_differs_only_by_case_is_rejected(tmp_path):
     f.write_text("id,category,EN,en,ro,ru\np1,medical,Hello,Other,Salut,Privet\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"has the columns \['en'\] more than once"):
         m.load_prompts(str(f))
+
+
+def test_prompts_file_that_is_not_utf8_says_to_save_as_csv_utf8(tmp_path):
+    # Excel can save a CSV as UTF-16 "Unicode Text" or as ANSI. The raw codec
+    # error does not say how to fix the file, so the message should.
+    f = tmp_path / "prompts.csv"
+    f.write_bytes("id,category,en,ro,ru\np1,medical,Hello,Salut,Privet\n".encode("utf-16"))
+    with pytest.raises(ValueError, match="is not UTF-8 text; save it as CSV UTF-8"):
+        m.load_prompts(str(f))
+
+
+def test_non_utf8_prompts_file_stops_the_run_with_a_clear_error(tmp_path):
+    f = tmp_path / "prompts.csv"
+    # A Windows-1252 "é" is not valid UTF-8.
+    f.write_bytes(b"id,category,en,ro,ru\np1,medical,caf\xe9,cafe,cafe\n")
+    out = tmp_path / "results"
+    with pytest.raises(SystemExit, match="Could not load prompts: .*is not UTF-8 text"):
+        m.main(["--dry-run", "--prompts", str(f), "--out-dir", str(out)])
+    assert not out.exists()
