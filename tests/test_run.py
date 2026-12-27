@@ -709,3 +709,20 @@ def test_non_utf8_prompts_file_stops_the_run_with_a_clear_error(tmp_path):
     with pytest.raises(SystemExit, match="Could not load prompts: .*is not UTF-8 text"):
         m.main(["--dry-run", "--prompts", str(f), "--out-dir", str(out)])
     assert not out.exists()
+
+def test_reply_content_that_is_not_text_gives_a_clear_error(monkeypatch):
+    import io
+
+    replies = iter([
+        b'{"choices": [{"message": {"content": {"text": "hello"}}}]}',
+        b'{"choices": [{"message": {"content": 123}}]}',
+    ])
+
+    def fake_urlopen(req, timeout=60):
+        return io.BytesIO(next(replies))
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(RuntimeError, match="no text content"):
+        m.call_openai_compatible("hi", "some-model", "https://example.invalid/v1", "key")
+    with pytest.raises(RuntimeError, match="no text content"):
+        m.call_openai_compatible("hi", "some-model", "https://example.invalid/v1", "key")

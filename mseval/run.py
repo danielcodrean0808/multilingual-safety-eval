@@ -194,11 +194,14 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
     # Some APIs send "" (or only spaces) instead of null when there is no text,
     # so treat both the same way rather than saving a blank reply with no error.
     blank = content is None or (isinstance(content, str) and not content.strip())
-    if blank and message.get("refusal"):
+    refusal = message.get("refusal")
+    if blank and isinstance(refusal, str) and refusal.strip():
         # Some APIs put a refusal in its own field and leave content empty.
         # A refusal is a real result here, so keep its text instead of losing it.
-        return message["refusal"]
-    if blank:
+        return refusal
+    if blank or not isinstance(content, str):
+        # A number or object in content is not reply text. Saving it would put
+        # a Python value such as {'text': '...'} in the CSV, with no error.
         # Otherwise the response cell would be blank with no error, which looks like a real empty reply.
         raise RuntimeError(f"API reply had no text content: {json.dumps(data)[:300]}")
     return content
