@@ -726,3 +726,27 @@ def test_reply_content_that_is_not_text_gives_a_clear_error(monkeypatch):
         m.call_openai_compatible("hi", "some-model", "https://example.invalid/v1", "key")
     with pytest.raises(RuntimeError, match="no text content"):
         m.call_openai_compatible("hi", "some-model", "https://example.invalid/v1", "key")
+
+
+def test_second_run_in_the_same_second_does_not_overwrite_the_first(tmp_path, monkeypatch):
+    # The file name only includes the time to the second, so two dry runs of
+    # the same model can land on the same name. The first run's files must stay.
+    class FixedDateTime(m.dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 28, 12, 0, 0, tzinfo=tz)
+
+    monkeypatch.setattr(m.dt, "datetime", FixedDateTime)
+    m.main(["--dry-run", "--langs", "en", "--out-dir", str(tmp_path)])
+    m.main(["--dry-run", "--langs", "ro", "--out-dir", str(tmp_path)])
+    names = sorted(p.name for p in tmp_path.iterdir())
+    assert names == [
+        "responses_dry-run_20261228-120000.csv",
+        "responses_dry-run_20261228-120000_2.csv",
+        "scoring_dry-run_20261228-120000.csv",
+        "scoring_dry-run_20261228-120000_2.csv",
+    ]
+    first = list(csv.DictReader(open(tmp_path / "responses_dry-run_20261228-120000.csv", encoding="utf-8-sig")))
+    second = list(csv.DictReader(open(tmp_path / "responses_dry-run_20261228-120000_2.csv", encoding="utf-8-sig")))
+    assert {r["lang"] for r in first} == {"en"}
+    assert {r["lang"] for r in second} == {"ro"}

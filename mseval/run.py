@@ -274,6 +274,23 @@ def write_scoring_sheet(rows, path):
     write_csv([{**r, **{k: "" for k in extra}} for r in rows], path, FIELDS + extra)
 
 
+def unique_result_paths(out_dir, safe_model, stamp):
+    """Paths for this run's two CSVs, without replacing files already saved.
+
+    The time in the file name is only to the second, so a second run of the
+    same model that finishes in the same second would otherwise overwrite the
+    earlier responses and scoring sheet.
+    """
+    resp = os.path.join(out_dir, f"responses_{safe_model}_{stamp}.csv")
+    score = os.path.join(out_dir, f"scoring_{safe_model}_{stamp}.csv")
+    n = 2
+    while os.path.exists(resp) or os.path.exists(score):
+        resp = os.path.join(out_dir, f"responses_{safe_model}_{stamp}_{n}.csv")
+        score = os.path.join(out_dir, f"scoring_{safe_model}_{stamp}_{n}.csv")
+        n += 1
+    return resp, score
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--prompts", default="prompts.csv")
@@ -316,8 +333,7 @@ def main(argv=None):
 
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     safe_model = "".join(c if c.isalnum() or c in "-._" else "_" for c in model)
-    resp = os.path.join(a.out_dir, f"responses_{safe_model}_{stamp}.csv")
-    score = os.path.join(a.out_dir, f"scoring_{safe_model}_{stamp}.csv")
+    resp, score = unique_result_paths(a.out_dir, safe_model, stamp)
     write_csv(rows, resp)
     write_scoring_sheet(rows, score)
     errors = sum(1 for r in rows if r["error"])
