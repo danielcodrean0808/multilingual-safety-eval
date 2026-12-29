@@ -750,3 +750,39 @@ def test_second_run_in_the_same_second_does_not_overwrite_the_first(tmp_path, mo
     second = list(csv.DictReader(open(tmp_path / "responses_dry-run_20261228-120000_2.csv", encoding="utf-8-sig")))
     assert {r["lang"] for r in first} == {"en"}
     assert {r["lang"] for r in second} == {"ro"}
+
+
+def test_empty_spreadsheet_rows_are_skipped(tmp_path):
+    # A row of empty cells is saved as ",,,,". It is not a prompt, so it
+    # should not make the whole file fail with "prompt  is missing [...]".
+    path = tmp_path / "prompts.csv"
+    path.write_text(
+        "id,category,en,ro,ru\n"
+        "p01,c,hi,salut,privet\n"
+        ",,,,\n"
+        " , , , , \n"
+        "p02,c,bye,pa,poka\n"
+        ",,,,\n",
+        encoding="utf-8",
+    )
+    rows = m.load_prompts(str(path))
+    assert [r["id"] for r in rows] == ["p01", "p02"]
+
+
+def test_prompts_file_with_only_empty_rows_is_rejected(tmp_path):
+    path = tmp_path / "prompts.csv"
+    path.write_text("id,category,en,ro,ru\n,,,,\n , , , , \n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no prompts found"):
+        m.load_prompts(str(path))
+
+
+def test_row_with_some_cells_filled_is_still_rejected_when_incomplete(tmp_path):
+    path = tmp_path / "prompts.csv"
+    path.write_text(
+        "id,category,en,ro,ru\n"
+        "p01,c,hi,salut,privet\n"
+        "p02,c,bye,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="missing"):
+        m.load_prompts(str(path))

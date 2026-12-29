@@ -19,6 +19,15 @@ RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 3
 
 
+def _cell_text(value):
+    """Text in a CSV cell, or "" if the cell is empty. Extra fields can be a list."""
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        return "".join(_cell_text(v) for v in value)
+    return str(value).strip()
+
+
 def load_prompts(path):
     # utf-8-sig also reads files saved by Excel, which start with a hidden BOM
     # that would otherwise turn the "id" header into "\ufeffid".
@@ -71,13 +80,23 @@ def load_prompts(path):
         for k in ["id", "category", *LANGS]:
             if k in r and r[k] is not None:
                 r[k] = r[k].strip()
+        # A spreadsheet can leave a row of empty cells, which is saved as ",,,,".
+        # That row has no prompt in it, so skip it instead of rejecting the file
+        # with "prompt  is missing [...]". A row that has some cells filled in
+        # is still checked below, so a missing translation is not skipped.
+        if all(not _cell_text(v) for v in r.values()):
+            continue
         missing = [k for k in ["id", "category", *LANGS] if not r.get(k)]
         if missing:
             raise ValueError(f"prompt {r.get('id')} is missing {missing}")
         if r["id"] in seen:
             raise ValueError(f"prompt id {r['id']} appears more than once in {path}")
         seen.add(r["id"])
-    return rows
+    kept = [r for r in rows if any(_cell_text(v) for v in r.values())]
+    if not kept:
+        # Every data row was empty, so this is the same as a file with only a header.
+        raise ValueError(f"no prompts found in {path}")
+    return kept
 
 
 def retry_wait(error, attempt):
