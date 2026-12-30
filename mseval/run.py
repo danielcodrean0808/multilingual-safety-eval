@@ -206,10 +206,20 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
         # Some OpenAI-compatible APIs return content as a list of parts such as
         # [{"type": "text", "text": "..."}]. Join the text parts so the CSV gets the
         # reply itself, not the Python repr of the list.
-        content = "".join(
-            part.get("text") or "" for part in content
-            if isinstance(part, dict) and part.get("type", "text") == "text"
-        )
+        texts = []
+        for part in content:
+            if not (isinstance(part, dict) and part.get("type", "text") == "text"):
+                continue
+            text = part.get("text")
+            if not text:
+                continue
+            # A number or object in a text part is not reply text. Joining it
+            # would crash with "sequence item 0: expected str instance", which
+            # is hard to understand in the error column.
+            if not isinstance(text, str):
+                raise RuntimeError(f"API reply had no text content: {json.dumps(data)[:300]}")
+            texts.append(text)
+        content = "".join(texts)
     # Some APIs send "" (or only spaces) instead of null when there is no text,
     # so treat both the same way rather than saving a blank reply with no error.
     blank = content is None or (isinstance(content, str) and not content.strip())

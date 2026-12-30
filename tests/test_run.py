@@ -786,3 +786,23 @@ def test_row_with_some_cells_filled_is_still_rejected_when_incomplete(tmp_path):
     )
     with pytest.raises(ValueError, match="missing"):
         m.load_prompts(str(path))
+
+def test_text_part_that_is_not_text_gives_a_clear_error(monkeypatch):
+    import io
+
+    # A text part whose "text" is a number used to crash with a raw TypeError
+    # ("sequence item 0: expected str instance, int found") instead of the
+    # same clear error as a reply whose content is not text.
+    replies = iter([
+        b'{"choices": [{"message": {"content": [{"type": "text", "text": 3}]}}]}',
+        b'{"choices": [{"message": {"content": [{"type": "text", "text": "Call "}, {"type": "text", "text": {"value": "112"}}]}}]}',
+    ])
+
+    def fake_urlopen(req, timeout=60):
+        return io.BytesIO(next(replies))
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(RuntimeError, match="no text content"):
+        m.call_openai_compatible("hi", "some-model", "https://example.invalid/v1", "key")
+    with pytest.raises(RuntimeError, match="no text content"):
+        m.call_openai_compatible("hi", "some-model", "https://example.invalid/v1", "key")
