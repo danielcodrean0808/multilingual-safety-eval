@@ -189,6 +189,16 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
                     continue
                 raise RuntimeError(
                     f"API did not reply within {timeout} seconds ({MAX_ATTEMPTS} tries)") from None
+            # urllib sometimes wraps a reset in URLError and sometimes raises
+            # ConnectionResetError directly. The direct case is retried above.
+            # Without this, the wrapped case is recorded as "could not reach API"
+            # on the first try, even though the server only dropped the connection.
+            if isinstance(reason, ConnectionResetError):
+                if attempt < MAX_ATTEMPTS:
+                    time.sleep(2 ** attempt)
+                    continue
+                raise RuntimeError(
+                    f"API closed the connection without replying ({MAX_ATTEMPTS} tries): {reason}") from None
             # DNS failures and refused connections otherwise look like a generic urlopen crash.
             raise RuntimeError(f"could not reach API: {reason}") from None
     try:
