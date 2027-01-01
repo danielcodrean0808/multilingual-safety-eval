@@ -169,10 +169,11 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
                 continue
             raise RuntimeError(
                 f"API reply was cut off before it finished ({MAX_ATTEMPTS} tries): {e}") from None
-        except ConnectionResetError as e:
+        except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError) as e:
             # The server sometimes drops the connection without replying (this includes
-            # http.client.RemoteDisconnected). That is usually a passing problem, so try
-            # again instead of leaving a gap in the results.
+            # http.client.RemoteDisconnected, a broken pipe, or an aborted connection).
+            # That is usually a passing problem, so try again instead of leaving a gap
+            # in the results. A broken pipe used to be saved as the raw "Broken pipe".
             if attempt < MAX_ATTEMPTS:
                 time.sleep(2 ** attempt)
                 continue
@@ -193,7 +194,9 @@ def call_openai_compatible(prompt, model, base_url, api_key, timeout=60):
             # ConnectionResetError directly. The direct case is retried above.
             # Without this, the wrapped case is recorded as "could not reach API"
             # on the first try, even though the server only dropped the connection.
-            if isinstance(reason, ConnectionResetError):
+            # The same dropped connection can also show up as a broken pipe or
+            # an aborted connection, wrapped in URLError.
+            if isinstance(reason, (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)):
                 if attempt < MAX_ATTEMPTS:
                     time.sleep(2 ** attempt)
                     continue

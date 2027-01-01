@@ -844,3 +844,73 @@ def test_reset_wrapped_in_urlerror_that_keeps_happening_gives_a_clear_error(monk
     with pytest.raises(RuntimeError, match="closed the connection"):
         m.call_openai_compatible("hi", "m", "https://x", "k")
     assert len(calls) == m.MAX_ATTEMPTS
+
+
+def test_broken_pipe_is_retried_then_succeeds(monkeypatch):
+    import io
+    import json
+    calls = []
+    waits = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        if len(calls) == 1:
+            # A broken pipe is the connection dropping, like a reset, but it
+            # used to be saved as the raw "Broken pipe" without trying again.
+            raise BrokenPipeError("Broken pipe")
+        body = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        return io.BytesIO(body)
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", waits.append)
+    assert m.call_openai_compatible("hi", "m", "https://x", "k") == "ok"
+    assert len(calls) == 2
+    assert waits == [2]
+
+
+def test_broken_pipe_that_keeps_happening_gives_a_clear_error(monkeypatch):
+    calls = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        raise BrokenPipeError("Broken pipe")
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError, match="closed the connection"):
+        m.call_openai_compatible("hi", "m", "https://x", "k")
+    assert len(calls) == m.MAX_ATTEMPTS
+
+
+def test_aborted_connection_wrapped_in_urlerror_is_retried_then_succeeds(monkeypatch):
+    import io
+    import json
+    import urllib.error
+    calls = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        if len(calls) == 1:
+            raise urllib.error.URLError(ConnectionAbortedError("Software caused connection abort"))
+        body = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+        return io.BytesIO(body)
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    assert m.call_openai_compatible("hi", "m", "https://x", "k") == "ok"
+    assert len(calls) == 2
+
+
+def test_refused_connection_is_not_retried(monkeypatch):
+    import urllib.error
+    calls = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(1)
+        raise urllib.error.URLError(ConnectionRefusedError("Connection refused"))
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(m.time, "sleep", lambda s: None)
+    with pytest.raises(RuntimeError, match="could not reach API"):
+        m.call_openai_compatible("hi", "m", "https://x", "k")
+    assert len(calls) == 1
